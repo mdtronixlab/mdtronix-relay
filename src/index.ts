@@ -4,6 +4,7 @@
 //   relay.mdtronix.online       sign-in, HA login, the tunnel endpoint
 //   <subdomain>.mdtronix.online a customer's remote URL, proxied to their Home Assistant
 
+import { appLogin, appLoginPreflight } from './app_login';
 import { haLogin } from './ha_login';
 import { loginCustomer, loginPage, registerCustomer, registerPage, resetPasswordPage, resetPasswordSubmit } from './password_auth';
 import type { Env } from './env';
@@ -44,6 +45,10 @@ async function relayRoutes(request: Request, env: Env, pathname: string): Promis
   if (pathname === '/v1/ha/alexa-report-token' && method === 'GET') return alexaReportToken(request, env);
   if (pathname === '/v1/ha/google-report-state' && method === 'POST') return googleReportState(request, env);
   if (pathname === '/v1/ha/google-request-sync' && method === 'POST') return googleRequestSync(request, env);
+
+  // Smart Nivas app login
+  if (pathname === '/v1/app/login' && method === 'POST') return appLogin(request, env);
+  if (pathname === '/v1/app/login' && method === 'OPTIONS') return appLoginPreflight(request);
 
   // Operator
   if (pathname === '/v1/admin/subscription' && method === 'POST') return handleAdminSubscription(request, env);

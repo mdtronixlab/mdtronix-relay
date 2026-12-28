@@ -31,4 +31,5 @@ export interface Env {
   /** Rate-limit bindings, declared in wrangler.jsonc. */
   RL_LOGIN: RateLimit;
   RL_HA_LOGIN: RateLimit;
+  RL_APP_LOGIN: RateLimit;
 }

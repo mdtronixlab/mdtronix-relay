@@ -36,10 +36,12 @@
   },
   // Rate limits. Period is 60 seconds, the longest the binding supports for this setup. Key is the caller's IP.
   // RL_LOGIN is the website's /login and /register; RL_HA_LOGIN is the HA integration's own direct
-  // email+password login (POST /v1/ha/login) — split so one flow's volume can't starve the other.
+  // email+password login (POST /v1/ha/login); RL_APP_LOGIN is the Smart Nivas app's (POST /v1/app/login) —
+  // split so one flow's volume can't starve the others.
   "ratelimits": [
     { "name": "RL_LOGIN", "namespace_id": "1004", "simple": { "limit": 30, "period": 60 } },
-    { "name": "RL_HA_LOGIN", "namespace_id": "1005", "simple": { "limit": 20, "period": 60 } }
+    { "name": "RL_HA_LOGIN", "namespace_id": "1005", "simple": { "limit": 20, "period": 60 } },
+    { "name": "RL_APP_LOGIN", "namespace_id": "1006", "simple": { "limit": 20, "period": 60 } }
   ],
   "d1_databases": [
     {
