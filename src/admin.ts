@@ -52,6 +52,7 @@ export async function handleAdminPendingCustomers(request: Request, env: Env): P
     `SELECT c.email, c.status AS account_status, c.created_at
      FROM customers c
      WHERE NOT EXISTS (SELECT 1 FROM approved_emails a WHERE a.email = c.email)
+       AND NOT EXISTS (SELECT 1 FROM home_members m WHERE m.member_id = c.id)
      ORDER BY c.created_at DESC
      LIMIT 500`,
   ).all();

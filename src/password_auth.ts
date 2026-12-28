@@ -257,7 +257,13 @@ export type AuthResult =
  * a login page that can say what's actually wrong — including the passwordless-legacy-account case, which
  * a generic "wrong password" would otherwise misstate.
  */
-export async function authenticateCustomer(db: D1Database, email: string, password: string): Promise<AuthResult> {
+export async function authenticateCustomer(
+  db: D1Database,
+  email: string,
+  password: string,
+  /** Only for the app. 'allowed': a family member (src/family.ts) needs no approval by staff. 'pending': nor does somebody about to become one. */
+  { members }: { members?: 'allowed' | 'pending' } = {},
+): Promise<AuthResult> {
   const normalized = normalizeEmail(email);
   const row = await db
     .prepare('SELECT id, password_hash, status FROM customers WHERE email = ?')
@@ -275,7 +281,10 @@ export async function authenticateCustomer(db: D1Database, email: string, passwo
 
   // The repo this integration comes from is public, so this is what keeps a stranger who registers an
   // account from getting a working trial. Staff approve emails through the admin API / CRM.
-  if (!(await isApprovedEmail(db, normalized))) return { ok: false, reason: 'not_approved' };
+  if (members !== 'pending' && !(await isApprovedEmail(db, normalized))) {
+    const isMember = members === 'allowed' && (await db.prepare('SELECT 1 FROM home_members WHERE member_id = ?').bind(row.id).first());
+    if (!isMember) return { ok: false, reason: 'not_approved' };
+  }
 
   return { ok: true, customerId: row.id };
 }

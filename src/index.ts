@@ -5,6 +5,7 @@
 //   <subdomain>.mdtronix.online a customer's remote URL, proxied to their Home Assistant
 
 import { appLogin, appLoginPreflight } from './app_login';
+import { appFamily } from './family';
 import { haLogin } from './ha_login';
 import { loginCustomer, loginPage, registerCustomer, registerPage, resetPasswordPage, resetPasswordSubmit } from './password_auth';
 import type { Env } from './env';
@@ -49,6 +50,8 @@ async function relayRoutes(request: Request, env: Env, pathname: string): Promis
   // Smart Nivas app login
   if (pathname === '/v1/app/login' && method === 'POST') return appLogin(request, env);
   if (pathname === '/v1/app/login' && method === 'OPTIONS') return appLoginPreflight(request);
+  if (pathname === '/v1/app/family' && method === 'POST') return appFamily(request, env);
+  if (pathname === '/v1/app/family' && method === 'OPTIONS') return appLoginPreflight(request);
 
   // Operator
   if (pathname === '/v1/admin/subscription' && method === 'POST') return handleAdminSubscription(request, env);
