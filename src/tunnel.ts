@@ -149,6 +149,9 @@ export async function proxyToInstance(request: Request, env: Env, subdomain: str
   const stub = env.TUNNEL.get(env.TUNNEL.idFromName(subdomain));
   const forwarded = new Request(`https://do.internal/__proxy${url.pathname}${url.search}`, request);
   forwarded.headers.set('x-mdt-instance', subdomain);
+  // Inside the tunnel object the request's own host is do.internal and the caller's IP is lost, so both are passed on.
+  forwarded.headers.set('x-mdt-client-ip', request.headers.get('cf-connecting-ip') ?? '');
+  forwarded.headers.set('x-mdt-public-host', `${subdomain}.${env.INSTANCE_DOMAIN}`);
   const response = await stub.fetch(forwarded);
 
   if (cacheable && isPubliclyCacheable(response)) {

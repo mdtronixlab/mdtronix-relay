@@ -368,8 +368,8 @@ export class TunnelDO {
     if (this.streams.size >= MAX_STREAMS) return new Response('Too many requests.', { status: 503 });
 
     const id = this.allocId();
-    const forwardedFor = request.headers.get('cf-connecting-ip');
-    const forwardedHost = request.headers.get('host') ?? '';
+    const forwardedFor = request.headers.get('x-mdt-client-ip') || request.headers.get('cf-connecting-ip');
+    const forwardedHost = request.headers.get('x-mdt-public-host') || request.headers.get('host') || '';
     const headers = requestHeaders(request.headers, forwardedFor, forwardedHost);
 
     if (request.headers.get('upgrade')?.toLowerCase() === 'websocket') {
