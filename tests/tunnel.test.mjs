@@ -587,3 +587,22 @@ test('a compressed file stays decodable once it is in the edge cache (regression
   assert.equal(requests, 1, 'the repeats came from the edge cache');
   ha.close();
 });
+
+test('a home that went silent is reachable again once it reconnects (regression: its dead connection was still used)', async () => {
+  const link = await linkHome(`silent-${Date.now()}@example.test`);
+  const sub = link.subdomain;
+  const silent = await connectHa(link.tunnel_token);
+  await new Promise((r) => setTimeout(r, 300));
+  silent._socket.pause(); // reads nothing more, so it never answers the close either
+
+  const ha = await connectHa(link.tunnel_token);
+  fakeHa(ha);
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal((await publicRequest({ sub, path: '/api/hello' })).body, 'hello from HA');
+
+  // With only dead connections left, the visitor is told that the home is offline.
+  ha.close();
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal((await publicRequest({ sub, path: '/api/hello' })).status, 503);
+  silent.terminate();
+});

@@ -63,6 +63,104 @@ diff -ru -x node_modules -x .wrangler -x push.ts -x push.test.mjs a/src/ratelimi
  
  /** Client IP as Cloudflare reports it. Falls back to a shared key when running locally. */
  export function clientKey(request: Request): string {
+diff -ru -x node_modules -x .wrangler -x push.ts -x push.test.mjs a/src/tunnel-do.ts b/src/tunnel-do.ts
+--- a/src/tunnel-do.ts	2026-12-29 01:31:06.897005190 +0000
++++ b/src/tunnel-do.ts	2026-12-29 03:35:38.808009912 +0000
+@@ -118,8 +118,22 @@
+     return state;
+   }
+ 
++  /**
++   * The live Home Assistant tunnel. A replaced or dropped socket can stay listed after it closes, and
++   * sending on it throws, so only an open socket counts, and the most recently attached one wins.
++   */
+   private haSocket(): WebSocket | null {
+-    return this.state.getWebSockets(HA_TAG)[0] ?? null;
++    let live: WebSocket | null = null;
++    let liveSince = -1;
++    for (const ws of this.state.getWebSockets(HA_TAG)) {
++      if (ws.readyState !== WebSocket.READY_STATE_OPEN) continue;
++      const since = (ws.deserializeAttachment() as { attachedAt?: number } | null)?.attachedAt ?? 0;
++      if (since > liveSince) {
++        live = ws;
++        liveSince = since;
++      }
++    }
++    return live;
+   }
+ 
+   private async attach(request: Request): Promise<Response> {
+@@ -135,6 +149,7 @@
+     const client = pair[0];
+     const server = pair[1];
+     this.state.acceptWebSocket(server, [HA_TAG]);
++    server.serializeAttachment({ attachedAt: Date.now() });
+     await this.state.storage.put({ instance, lastPongAt: Date.now(), lastAccessCheckAt: Date.now() });
+     await this.state.storage.setAlarm(Date.now() + PING_INTERVAL_S * 1000);
+ 
+@@ -162,7 +177,15 @@
+     this.onData(message);
+   }
+ 
+-  async webSocketClose(_ws: WebSocket): Promise<void> {
++  async webSocketClose(ws: WebSocket): Promise<void> {
++    // A replaced socket finishing its close doesn't concern the requests already riding on its successor.
++    const live = this.haSocket();
++    if (live && live !== ws) return;
++    this.dropWaiting();
++  }
++
++  /** Answers everything that waits on Home Assistant, since it can't any more. */
++  private dropWaiting(): void {
+     // Fail every stream, since HA can't answer them now.
+     for (const [id, stream] of this.streams) this.failStream(id, stream, 'home assistant disconnected');
+     this.streams.clear();
+@@ -171,8 +194,8 @@
+     this.voicePending.clear();
+   }
+ 
+-  async webSocketError(_ws: WebSocket): Promise<void> {
+-    await this.webSocketClose(_ws);
++  async webSocketError(ws: WebSocket): Promise<void> {
++    await this.webSocketClose(ws);
+   }
+ 
+   private async onControl(ws: WebSocket, msg: HaMessage): Promise<void> {
+@@ -283,6 +306,8 @@
+     const lastPongAt = (await this.state.storage.get<number>('lastPongAt')) ?? 0;
+     if (Date.now() - lastPongAt > PONG_TIMEOUT_S * 1000) {
+       ha.close(4003, 'ping timeout');
++      // A home that went silent may never answer the close, so don't wait for it.
++      this.dropWaiting();
+       return;
+     }
+     const now = Date.now();
+diff -ru -x node_modules -x .wrangler -x push.ts -x push.test.mjs a/tests/tunnel.test.mjs b/tests/tunnel.test.mjs
+--- a/tests/tunnel.test.mjs	2026-12-29 01:31:06.897250724 +0000
++++ b/tests/tunnel.test.mjs	2026-12-29 03:35:38.808746332 +0000
+@@ -355,3 +355,22 @@
+   assert.equal(second.status, 200);
+   assert.equal(second.body, 'console.log("cached")');
+ });
++
++test('a home that went silent is reachable again once it reconnects (regression: its dead connection was still used)', async () => {
++  const link = await linkHome(`silent-${Date.now()}@example.test`);
++  const sub = link.subdomain;
++  const silent = await connectHa(link.tunnel_token);
++  await new Promise((r) => setTimeout(r, 300));
++  silent._socket.pause(); // reads nothing more, so it never answers the close either
++
++  const ha = await connectHa(link.tunnel_token);
++  fakeHa(ha);
++  await new Promise((r) => setTimeout(r, 300));
++  assert.equal((await publicRequest({ sub, path: '/api/hello' })).body, 'hello from HA');
++
++  // With only dead connections left, the visitor is told that the home is offline.
++  ha.close();
++  await new Promise((r) => setTimeout(r, 300));
++  assert.equal((await publicRequest({ sub, path: '/api/hello' })).status, 503);
++  silent.terminate();
++});
 diff -ru -x node_modules -x .wrangler -x push.ts -x push.test.mjs a/wrangler.jsonc b/wrangler.jsonc
 --- a/wrangler.jsonc	2026-12-29 01:31:06.897055820 +0000
 +++ b/wrangler.jsonc	2026-12-29 02:27:01.032672245 +0000

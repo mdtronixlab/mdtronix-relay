@@ -201,6 +201,11 @@ export class TunnelDO {
     // A replaced socket finishing its close doesn't concern the requests already riding on its successor.
     const live = this.haSocket();
     if (live && live !== ws) return;
+    this.dropWaiting();
+  }
+
+  /** Answers everything that waits on Home Assistant, since it can't any more. */
+  private dropWaiting(): void {
     // Fail every stream, since HA can't answer them now.
     for (const [id, stream] of this.streams) this.failStream(id, stream, 'home assistant disconnected');
     this.streams.clear();
@@ -337,6 +342,8 @@ export class TunnelDO {
     const lastPongAt = (await this.state.storage.get<number>('lastPongAt')) ?? 0;
     if (Date.now() - lastPongAt > PONG_TIMEOUT_S * 1000) {
       ha.close(4003, 'ping timeout');
+      // A home that went silent may never answer the close, so don't wait for it.
+      this.dropWaiting();
       return;
     }
     const now = Date.now();
