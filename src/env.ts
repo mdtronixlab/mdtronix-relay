@@ -28,8 +28,14 @@ export interface Env {
   GOOGLE_HOMEGRAPH_CLIENT_EMAIL?: string;
   /** Secret: the service account JSON key's private_key field (PEM), `wrangler secret put GOOGLE_HOMEGRAPH_PRIVATE_KEY`. */
   GOOGLE_HOMEGRAPH_PRIVATE_KEY?: string;
+  /** Secret: the whole JSON key file of a service account of the Smart Nivas Firebase project, for alerts to the app
+   *  (push.ts): `wrangler secret put FCM_SERVICE_ACCOUNT`. */
+  FCM_SERVICE_ACCOUNT?: string;
+  /** Local tests only: a stand-in for Google in push.ts. Must never be set in production. */
+  DEV_GOOGLE_URL?: string;
   /** Rate-limit bindings, declared in wrangler.jsonc. */
   RL_LOGIN: RateLimit;
   RL_HA_LOGIN: RateLimit;
   RL_APP_LOGIN: RateLimit;
+  RL_PUSH: RateLimit;
 }

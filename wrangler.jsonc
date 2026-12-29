@@ -31,17 +31,18 @@
     // Home Developer Console's cloud-to-cloud integration (Account linking > OAuth client ID).
     "GOOGLE_VOICE_CLIENT_ID": "mdtronix-cloud-google-024eae927ee03386",
     // Secrets, set at deploy with `wrangler secret put`: ALEXA_CLIENT_SECRET, ALEXA_LWA_CLIENT_SECRET,
-    // GOOGLE_VOICE_CLIENT_SECRET.
+    // GOOGLE_VOICE_CLIENT_SECRET, FCM_SERVICE_ACCOUNT (the whole key file, for alerts to the Smart Nivas app).
     // DEV_LOGIN is never set here. It exists only in the local .dev.vars file.
   },
   // Rate limits. Period is 60 seconds, the longest the binding supports for this setup. Key is the caller's IP.
   // RL_LOGIN is the website's /login and /register; RL_HA_LOGIN is the HA integration's own direct
   // email+password login (POST /v1/ha/login); RL_APP_LOGIN is the Smart Nivas app's (POST /v1/app/login) —
-  // split so one flow's volume can't starve the others.
+  // split so one flow's volume can't starve the others. RL_PUSH is alerts to the app (POST /v1/push), counted per home and per phone.
   "ratelimits": [
     { "name": "RL_LOGIN", "namespace_id": "1004", "simple": { "limit": 30, "period": 60 } },
     { "name": "RL_HA_LOGIN", "namespace_id": "1005", "simple": { "limit": 20, "period": 60 } },
-    { "name": "RL_APP_LOGIN", "namespace_id": "1006", "simple": { "limit": 20, "period": 60 } }
+    { "name": "RL_APP_LOGIN", "namespace_id": "1006", "simple": { "limit": 20, "period": 60 } },
+    { "name": "RL_PUSH", "namespace_id": "1007", "simple": { "limit": 60, "period": 60 } }
   ],
   "d1_databases": [
     {

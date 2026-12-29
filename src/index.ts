@@ -19,6 +19,7 @@ import { alexaReportToken } from './alexa-events';
 import { googleReportState, googleRequestSync } from './google-report';
 import { accountChangePassword, accountPage, accountSignOut, accountUnlinkHome, accountUnlinkVoice, homePage } from './site';
 import { privacyPage, termsPage } from './legal';
+import { push } from './push';
 
 export { TunnelDO } from './tunnel-do';
 
@@ -52,6 +53,9 @@ async function relayRoutes(request: Request, env: Env, pathname: string): Promis
   if (pathname === '/v1/app/login' && method === 'OPTIONS') return appLoginPreflight(request);
   if (pathname === '/v1/app/family' && method === 'POST') return appFamily(request, env);
   if (pathname === '/v1/app/family' && method === 'OPTIONS') return appLoginPreflight(request);
+
+  // Alerts to the Smart Nivas app while it is closed, sent by a home's Home Assistant
+  if (pathname === '/v1/push' && method === 'POST') return push(request, env);
 
   // Operator
   if (pathname === '/v1/admin/subscription' && method === 'POST') return handleAdminSubscription(request, env);
