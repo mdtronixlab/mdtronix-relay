@@ -1,0 +1,76 @@
+diff -ru -x node_modules -x .wrangler -x push.ts -x push.test.mjs a/package.json b/package.json
+--- a/package.json	2026-12-29 01:31:06.897336376 +0000
++++ b/package.json	2026-12-29 01:32:48.606550880 +0000
+@@ -7,7 +7,7 @@
+     "dev": "wrangler dev",
+     "deploy": "wrangler deploy",
+     "typecheck": "tsc --noEmit",
+-    "test": "node --test --test-concurrency=1 tests/tunnel.test.mjs tests/oauth.test.mjs tests/voice.test.mjs tests/site.test.mjs tests/approval.test.mjs tests/alexa-events.test.mjs tests/google-report.test.mjs tests/password_auth.test.mjs tests/family.test.mjs alexa-forwarder/index.test.mjs",
++    "test": "node --test --test-concurrency=1 tests/tunnel.test.mjs tests/oauth.test.mjs tests/voice.test.mjs tests/site.test.mjs tests/approval.test.mjs tests/alexa-events.test.mjs tests/google-report.test.mjs tests/password_auth.test.mjs tests/family.test.mjs tests/push.test.mjs alexa-forwarder/index.test.mjs",
+     "d1:migrate:local": "wrangler d1 migrations apply mdtronix-customers --local",
+     "d1:migrate:remote": "wrangler d1 migrations apply mdtronix-customers --remote"
+   },
+diff -ru -x node_modules -x .wrangler -x push.ts -x push.test.mjs a/src/env.ts b/src/env.ts
+--- a/src/env.ts	2026-12-29 01:31:06.896940753 +0000
++++ b/src/env.ts	2026-12-29 01:31:06.914066063 +0000
+@@ -26,8 +26,14 @@
+   GOOGLE_HOMEGRAPH_CLIENT_EMAIL?: string;
+   /** Secret: the service account JSON key's private_key field (PEM), `wrangler secret put GOOGLE_HOMEGRAPH_PRIVATE_KEY`. */
+   GOOGLE_HOMEGRAPH_PRIVATE_KEY?: string;
++  /** Secret: the whole JSON key file of a service account of the Smart Nivas Firebase project, for alerts to the app
++   *  (push.ts): `wrangler secret put FCM_SERVICE_ACCOUNT`. */
++  FCM_SERVICE_ACCOUNT?: string;
++  /** Local tests only: a stand-in for Google in push.ts. Must never be set in production. */
++  DEV_GOOGLE_URL?: string;
+   /** Rate-limit bindings, declared in wrangler.jsonc. */
+   RL_LOGIN: RateLimit;
+   RL_HA_LOGIN: RateLimit;
+   RL_APP_LOGIN: RateLimit;
++  RL_PUSH: RateLimit;
+ }
+diff -ru -x node_modules -x .wrangler -x push.ts -x push.test.mjs a/src/index.ts b/src/index.ts
+--- a/src/index.ts	2026-12-29 01:31:06.896843732 +0000
++++ b/src/index.ts	2026-12-29 01:32:48.604898561 +0000
+@@ -19,6 +19,7 @@
+ import { privacyPage, termsPage } from './legal';
+ import { appLogin, appLoginPreflight } from './app_login';
+ import { appFamily } from './family';
++import { push } from './push';
+ 
+ export { TunnelDO } from './tunnel-do';
+ 
+@@ -50,6 +51,9 @@
+   if (pathname === '/v1/app/family' && method === 'POST') return appFamily(request, env);
+   if (pathname === '/v1/app/family' && method === 'OPTIONS') return appLoginPreflight(request);
+ 
++  // Alerts to the Smart Nivas app while it is closed, sent by a home's Home Assistant
++  if (pathname === '/v1/push' && method === 'POST') return push(request, env);
++
+   // Operator
+   if (pathname === '/v1/admin/subscription' && method === 'POST') return handleAdminSubscription(request, env);
+   if (pathname === '/v1/admin/homes' && method === 'GET') return handleAdminHomes(request, env);
+diff -ru -x node_modules -x .wrangler -x push.ts -x push.test.mjs a/src/ratelimit.ts b/src/ratelimit.ts
+--- a/src/ratelimit.ts	2026-12-29 01:31:06.896866470 +0000
++++ b/src/ratelimit.ts	2026-12-29 01:31:06.914161450 +0000
+@@ -4,7 +4,7 @@
+ import type { Env } from './env';
+ import { jsonError } from './http';
+ 
+-export type Limiter = 'RL_LOGIN' | 'RL_HA_LOGIN' | 'RL_APP_LOGIN';
++export type Limiter = 'RL_LOGIN' | 'RL_HA_LOGIN' | 'RL_APP_LOGIN' | 'RL_PUSH';
+ 
+ /** Client IP as Cloudflare reports it. Falls back to a shared key when running locally. */
+ export function clientKey(request: Request): string {
+diff -ru -x node_modules -x .wrangler -x push.ts -x push.test.mjs a/wrangler.jsonc b/wrangler.jsonc
+--- a/wrangler.jsonc	2026-12-29 01:31:06.897055820 +0000
++++ b/wrangler.jsonc	2026-12-29 01:31:06.914229551 +0000
+@@ -38,7 +38,8 @@
+   "ratelimits": [
+     { "name": "RL_LOGIN", "namespace_id": "1004", "simple": { "limit": 30, "period": 60 } },
+     { "name": "RL_HA_LOGIN", "namespace_id": "1005", "simple": { "limit": 20, "period": 60 } },
+-    { "name": "RL_APP_LOGIN", "namespace_id": "1006", "simple": { "limit": 20, "period": 60 } }
++    { "name": "RL_APP_LOGIN", "namespace_id": "1006", "simple": { "limit": 20, "period": 60 } },
++    { "name": "RL_PUSH", "namespace_id": "1007", "simple": { "limit": 60, "period": 60 } }
+   ],
+   "d1_databases": [
+     {
