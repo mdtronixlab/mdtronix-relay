@@ -31,7 +31,7 @@
     // Home Developer Console's cloud-to-cloud integration (Account linking > OAuth client ID).
     "GOOGLE_VOICE_CLIENT_ID": "mdtronix-cloud-google-024eae927ee03386",
     // The Firebase project of the Smart Nivas app, for alerts (POST /v1/push).
-    "FCM_PROJECT_ID": "smart-nivas",
+    "FCM_PROJECT_ID": "mdtronix-cloud",
     // Secrets, set at deploy with `wrangler secret put`: ALEXA_CLIENT_SECRET, ALEXA_LWA_CLIENT_SECRET,
     // GOOGLE_VOICE_CLIENT_SECRET. Alerts to the Smart Nivas app use the Google Home key, unless FCM_SERVICE_ACCOUNT (a whole key file) is set.
     // DEV_LOGIN is never set here. It exists only in the local .dev.vars file.

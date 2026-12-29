@@ -68,7 +68,7 @@ test('an alert goes to the phone, as loud as it is meant', async () => {
   const token = phone();
   const res = await push({ push_token: token, title: 'Water leak', message: 'Kitchen sink is wet.', data: { channel: 'danger', tag: 'leak-1', clickAction: '/security' } });
   assert.equal(res.status, 201);
-  assert.equal(sent[0].url, '/v1/projects/smart-nivas/messages:send');
+  assert.equal(sent[0].url, '/v1/projects/mdtronix-cloud/messages:send');
   assert.deepEqual(sent[0].body, {
     message: {
       token,
