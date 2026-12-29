@@ -40,8 +40,7 @@ before(async () => {
   }).listen(GOOGLE_PORT, '127.0.0.1');
 
   spawnSync('mkdir', ['-p', '.wrangler'], { cwd });
-  const account = JSON.stringify({ project_id: 'test-project', client_email: 'sender@example.test', private_key: privateKey });
-  writeFileSync(`${cwd}/${ENV_FILE}`, `FCM_SERVICE_ACCOUNT='${account}'\nDEV_GOOGLE_URL=http://127.0.0.1:${GOOGLE_PORT}\n`);
+  writeFileSync(`${cwd}/${ENV_FILE}`, `GOOGLE_HOMEGRAPH_CLIENT_EMAIL=sender@example.test\nGOOGLE_HOMEGRAPH_PRIVATE_KEY="${privateKey.replaceAll('\n', '\\n')}"\nDEV_GOOGLE_URL=http://127.0.0.1:${GOOGLE_PORT}\n`);
   dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--local', '--persist-to', `.wrangler/test-state-${PORT}`, '--env-file', ENV_FILE], { cwd, shell: true, stdio: 'ignore' });
   for (let i = 0; i < 90; i++) {
     if (await fetch(`${BASE}/healthz`).then((r) => r.ok, () => false)) return;
@@ -69,7 +68,7 @@ test('an alert goes to the phone, as loud as it is meant', async () => {
   const token = phone();
   const res = await push({ push_token: token, title: 'Water leak', message: 'Kitchen sink is wet.', data: { channel: 'danger', tag: 'leak-1', clickAction: '/security' } });
   assert.equal(res.status, 201);
-  assert.equal(sent[0].url, '/v1/projects/test-project/messages:send');
+  assert.equal(sent[0].url, '/v1/projects/smart-nivas/messages:send');
   assert.deepEqual(sent[0].body, {
     message: {
       token,

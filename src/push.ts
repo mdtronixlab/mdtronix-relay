@@ -36,8 +36,16 @@ interface ServiceAccount {
   private_key: string;
 }
 
+/**
+ * The key of the Firebase project itself, or else the one the relay already has for Google Home. That one may send
+ * once it has the role "Firebase Cloud Messaging API Admin" in the project FCM_PROJECT_ID, and the Firebase Cloud
+ * Messaging API is on in its own project: https://firebase.google.com/docs/cloud-messaging/send/v1-api
+ */
 function serviceAccount(env: Env): ServiceAccount | null {
-  if (!env.FCM_SERVICE_ACCOUNT) return null;
+  if (!env.FCM_SERVICE_ACCOUNT) {
+    const { FCM_PROJECT_ID: project_id, GOOGLE_HOMEGRAPH_CLIENT_EMAIL: client_email, GOOGLE_HOMEGRAPH_PRIVATE_KEY: private_key } = env;
+    return project_id && client_email && private_key ? { project_id, client_email, private_key } : null;
+  }
   try {
     const key = JSON.parse(env.FCM_SERVICE_ACCOUNT) as Partial<ServiceAccount>;
     if (key.project_id && key.client_email && key.private_key) return key as ServiceAccount;
@@ -150,11 +158,12 @@ export async function push(request: Request, env: Env): Promise<Response> {
       cached = null;
     }
     if (res?.ok) return json(201, { sent: true });
-    const answer = (await res?.json().catch(() => null)) as { error?: { details?: { errorCode?: string }[] } } | null;
+    const answer = (await res?.json().catch(() => null)) as { error?: { message?: string; details?: { errorCode?: string }[] } } | null;
     const code = answer?.error?.details?.find((d) => d.errorCode)?.errorCode ?? 'UNKNOWN';
     if (code === 'UNREGISTERED') return refuse(410, 'unregistered', 'The app was removed from this phone, or has not been opened for a long time');
     if (res?.status === 429) return refuse(429, 'rate_limited', 'Too many alerts to this phone');
-    console.error('fcm send failed', res?.status, code);
+    // Google's own words say what is missing, such as a role or an API. They hold nothing of the alert.
+    console.error('fcm send failed', res?.status, code, answer?.error?.message?.slice(0, 300));
     return refuse(502, 'google_refused', 'Google did not take the alert');
   } catch {
     return refuse(502, 'google_unreachable', 'Google could not be reached');
